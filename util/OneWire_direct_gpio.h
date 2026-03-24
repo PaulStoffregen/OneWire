@@ -356,9 +356,12 @@ void directModeOutput(IO_REG_TYPE pin)
 // nRF52 series (nRF52832/nRF52833/nRF52840).
 // g_ADigitalPinMap[] translates the Arduino pin number to the absolute hardware
 // GPIO number expected by nrf_gpio_*() — provided by the Adafruit/RAK nRF52 Arduino core.
+// Use unsigned int (not uint32_t): on some ARM toolchains uint32_t aliases to
+// unsigned long, which is a distinct type from unsigned int and causes a
+// pointer-conversion error in OneWire.cpp. unsigned int is always 32-bit on Cortex-M.
 #define PIN_TO_BASEREG(pin)             (0)
-#define PIN_TO_BITMASK(pin)             ((uint32_t)g_ADigitalPinMap[pin])
-#define IO_REG_TYPE                     uint32_t
+#define PIN_TO_BITMASK(pin)             ((unsigned int)g_ADigitalPinMap[pin])
+#define IO_REG_TYPE                     unsigned int
 #define IO_REG_BASE_ATTR
 #define IO_REG_MASK_ATTR
 #define DIRECT_READ(base, pin)          nrf_gpio_pin_read(pin)
