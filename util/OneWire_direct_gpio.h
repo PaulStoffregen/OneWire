@@ -169,6 +169,11 @@ IO_REG_TYPE directRead(IO_REG_TYPE pin)
 {
 #if CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6
     return (GPIO.in.val >> pin) & 0x1;
+#elif CONFIG_IDF_TARGET_ESP32S3
+    if ( pin < 32 )
+        return (GPIO.in.val >> pin) & 0x1;
+    else if ( pin < 49 )
+        return (GPIO.in1.val >> (pin - 32)) & 0x1;
 #else // plain ESP32
     if ( pin < 32 )
         return (GPIO.in >> pin) & 0x1;
@@ -184,6 +189,11 @@ void directWriteLow(IO_REG_TYPE pin)
 {
 #if CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6
     GPIO.out_w1tc.val = ((uint32_t)1 << pin);
+#elif CONFIG_IDF_TARGET_ESP32S3
+    if ( pin < 32 )
+        GPIO.out_w1tc.val = ((uint32_t)1 << pin);
+    else if ( pin < 49 )
+        GPIO.out1_w1tc.val = ((uint32_t)1 << (pin - 32));
 #else // plain ESP32
     if ( pin < 32 )
         GPIO.out_w1tc = ((uint32_t)1 << pin);
@@ -197,6 +207,11 @@ void directWriteHigh(IO_REG_TYPE pin)
 {
 #if CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6
     GPIO.out_w1ts.val = ((uint32_t)1 << pin);
+#elif CONFIG_IDF_TARGET_ESP32S3
+    if ( pin < 32 )
+        GPIO.out_w1ts.val = ((uint32_t)1 << pin);
+    else if ( pin < 49 )
+        GPIO.out1_w1ts.val = ((uint32_t)1 << (pin - 32));
 #else // plain ESP32
     if ( pin < 32 )
         GPIO.out_w1ts = ((uint32_t)1 << pin);
@@ -210,6 +225,11 @@ void directModeInput(IO_REG_TYPE pin)
 {
 #if CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6
     GPIO.enable_w1tc.val = ((uint32_t)1 << (pin));
+#elif CONFIG_IDF_TARGET_ESP32S3
+    if ( pin < 32 )
+        GPIO.enable_w1tc.val = ((uint32_t)1 << pin);
+    else if ( pin < 49 )
+        GPIO.enable1_w1tc.val = ((uint32_t)1 << (pin - 32));
 #else
     if ( digitalPinIsValid(pin) )
     {
@@ -236,8 +256,13 @@ void directModeOutput(IO_REG_TYPE pin)
 {
 #if CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6
     GPIO.enable_w1ts.val = ((uint32_t)1 << (pin));
+#elif CONFIG_IDF_TARGET_ESP32S3
+    if ( pin < 32 )
+        GPIO.enable_w1ts.val = ((uint32_t)1 << pin);
+    else if ( pin < 49 )
+        GPIO.enable1_w1ts.val = ((uint32_t)1 << (pin - 32));
 #else
-    if ( digitalPinIsValid(pin) /* && pin <= 33 */ ) // Use Any In/Out pins 
+    if ( digitalPinIsValid(pin) /* && pin <= 33 */ ) // Use Any In/Out pins
     {
 #if ESP_IDF_VERSION_MAJOR < 4      // IDF 3.x ESP32/PICO-D4
         uint32_t rtc_reg(rtc_gpio_desc[pin].reg);
@@ -251,7 +276,7 @@ void directModeOutput(IO_REG_TYPE pin)
         // Output
         if ( pin < 32 )
             GPIO.enable_w1ts = ((uint32_t)1 << pin);
-        else // already validated to pins <= 33
+        else
             GPIO.enable1_w1ts.val = ((uint32_t)1 << (pin - 32));
     }
 #endif
@@ -319,6 +344,21 @@ void directModeOutput(IO_REG_TYPE pin)
 #define PIN_TO_BASEREG(pin)             (0)
 #define PIN_TO_BITMASK(pin)             (pin)
 #define IO_REG_TYPE uint32_t
+#define IO_REG_BASE_ATTR
+#define IO_REG_MASK_ATTR
+#define DIRECT_READ(base, pin)          nrf_gpio_pin_read(pin)
+#define DIRECT_WRITE_LOW(base, pin)     nrf_gpio_pin_clear(pin)
+#define DIRECT_WRITE_HIGH(base, pin)    nrf_gpio_pin_set(pin)
+#define DIRECT_MODE_INPUT(base, pin)    nrf_gpio_cfg_input(pin, NRF_GPIO_PIN_NOPULL)
+#define DIRECT_MODE_OUTPUT(base, pin)   nrf_gpio_cfg_output(pin)
+
+#elif defined(ARDUINO_ARCH_NRF52) || defined(NRF52840_XXAA) || defined(NRF52833_XXAA) || defined(NRF52832_XXAA)
+// nRF52 series (nRF52832/nRF52833/nRF52840).
+// g_ADigitalPinMap[] translates the Arduino pin number to the absolute hardware
+// GPIO number expected by nrf_gpio_*() — provided by the Adafruit/RAK nRF52 Arduino core.
+#define PIN_TO_BASEREG(pin)             (0)
+#define PIN_TO_BITMASK(pin)             ((uint32_t)g_ADigitalPinMap[pin])
+#define IO_REG_TYPE                     uint32_t
 #define IO_REG_BASE_ATTR
 #define IO_REG_MASK_ATTR
 #define DIRECT_READ(base, pin)          nrf_gpio_pin_read(pin)
