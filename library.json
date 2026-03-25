@@ -46,14 +46,11 @@
         },
         {
             "name": "Scott Roberts"
-        },
-        {
-            "name": "Elwimen"
         }
     ],
     "repository": {
         "type": "git",
-        "url": "https://github.com/elwimen/OneWire"
+        "url": "https://github.com/PaulStoffregen/OneWire"
     },
     "version": "2.3.8",
     "homepage": "https://www.pjrc.com/teensy/td_libs_OneWire.html",
