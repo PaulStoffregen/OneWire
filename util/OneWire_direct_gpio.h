@@ -286,6 +286,36 @@ void directModeOutput(IO_REG_TYPE pin)
 #define DIRECT_MODE_INPUT(base, pin)    pin_function((PinName)pin, STM_PIN_DATA(STM_MODE_INPUT, GPIO_NOPULL, 0))
 #define DIRECT_MODE_OUTPUT(base, pin)   pin_function((PinName)pin, STM_PIN_DATA(STM_MODE_OUTPUT_PP, GPIO_NOPULL, 0))
 
+#elif defined(ARDUINO_ARCH_MCX)
+// NXP FRDM-MCX boards, mcx-arduino-core. PSOR, PCOR, PDIR and PDDR follow PDOR
+#define PIN_TO_BASEREG(pin)             (portOutputRegister(digitalPinToPort(pin)))
+#define PIN_TO_BITMASK(pin)             (digitalPinToBitMask(pin))
+#define IO_REG_TYPE uint32_t
+#define IO_REG_BASE_ATTR
+#define IO_REG_MASK_ATTR
+#define DIRECT_READ(base, mask)         (((*((base)+4)) & (mask)) ? 1 : 0)
+#define DIRECT_MODE_INPUT(base, mask)   ((*((base)+5)) &= ~(mask))
+#define DIRECT_MODE_OUTPUT(base, mask)  ((*((base)+5)) |= (mask))
+#define DIRECT_WRITE_LOW(base, mask)    ((*((base)+2)) = (mask))
+#define DIRECT_WRITE_HIGH(base, mask)   ((*((base)+1)) = (mask))
+// A slave may let go of the line 15us into a read slot: delayMicroseconds()
+// and its call take up to 1us too long on a Cortex-M0+. This is in line,
+// and starts to count before it works out how far to
+static inline __attribute__((always_inline)) void mcx_onewire_delay(uint32_t us)
+{
+    uint32_t prev = SysTick->VAL;
+    uint32_t load = SysTick->LOAD + 1;                  // one millisecond
+    uint32_t left = us * ((load * 1049) >> 20);         // load / 1000, without a division
+    while (1) {
+        uint32_t now = SysTick->VAL;
+        uint32_t step = (prev >= now) ? prev - now : prev + load - now;
+        if (step >= left) return;
+        left -= step;
+        prev = now;
+    }
+}
+#define delayMicroseconds(us)           mcx_onewire_delay(us)
+
 #elif defined(__SAMD21G18A__)
 #define PIN_TO_BASEREG(pin)             portModeRegister(digitalPinToPort(pin))
 #define PIN_TO_BITMASK(pin)             (digitalPinToBitMask(pin))
